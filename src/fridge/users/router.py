@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from fridge.db.session import get_db
 from fridge.users.exceptions import EmailAlreadyExistsError
 from fridge.users.models import User
-from fridge.users.schemas import UsersGetOrRead, UserCreate
+from fridge.users.schemas import UsersGetOrRead, UserCreateOrLogin
 from fridge.users.service import create_user_service
 
 router = APIRouter(
@@ -35,7 +35,7 @@ async def get_users(
 
 @router.post("/create_user", response_model=UsersGetOrRead, status_code=status.HTTP_201_CREATED)
 async def create_user(
-        user_data: UserCreate,
+        user_data: UserCreateOrLogin,
         session: Annotated[AsyncSession, Depends(get_db)],
 ):
     """Создание пользователя"""

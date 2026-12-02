@@ -4,11 +4,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from fridge.core.security import hash_password
 from fridge.users.exceptions import EmailAlreadyExistsError
 from fridge.users.models import User
-from fridge.users.schemas import UserCreate
+from fridge.users.schemas import UserCreateOrLogin
 
 
 async def create_user_service(
-        user_data: UserCreate,
+        user_data: UserCreateOrLogin,
         session: AsyncSession,
 ) -> User:
     """Создание пользователя в сервисном слое"""

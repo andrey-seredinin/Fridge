@@ -17,7 +17,7 @@ class UsersGetOrRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
-class UserCreate(BaseModel):
+class UserCreateOrLogin(BaseModel):
     """Схема для создания пользователя"""
     email: str
     password: str

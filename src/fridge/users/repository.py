@@ -4,10 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from fridge.users.models import User
 
 
-async def get_user_by_email(
-        session: AsyncSession,
-        email: str
-) -> User | None:
+async def get_user_by_email(session: AsyncSession, email: str) -> User | None:
     """ Функция проверки пользователя в БД по email"""
     result = await session.execute(select(User).where(User.email == email))
     user = result.scalar_one_or_none()
