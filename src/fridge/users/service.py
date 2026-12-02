@@ -1,9 +1,12 @@
+from typing import Any, Coroutine
+
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from fridge.core.security import hash_password
-from fridge.users.exceptions import EmailAlreadyExistsError
+from fridge.core.security import hash_password, verify_password
+from fridge.users.exceptions import EmailAlreadyExistsError, EmailOrPasswordNotCorrectError, InactiveUserError
 from fridge.users.models import User
+from fridge.users.repository import get_user_by_email
 from fridge.users.schemas import UserCreateOrLogin
 
 
@@ -12,7 +15,7 @@ async def create_user_service(
         session: AsyncSession,
 ) -> User:
     """Создание пользователя в сервисном слое"""
-    # хэшируем пароль
+    # хеширование пароля
     hashed_password = hash_password(user_data.password)
 
     # создание пользователя
@@ -40,5 +43,26 @@ async def create_user_service(
 
     # обновление объекта
     await session.refresh(user)
+
+    return user
+
+
+async def user_login_service(
+        user_data: UserCreateOrLogin,
+        session: AsyncSession
+) -> User:
+    """Авторизация пользователя в сервисном слое"""
+    # Проверка Есть ли пользователь в БД
+    user = await get_user_by_email(session, user_data.email)
+    if user is None:
+        raise EmailOrPasswordNotCorrectError
+
+    # Проверка пароля
+    if not verify_password(user_data.password, user.hashed_password):
+        raise EmailOrPasswordNotCorrectError
+
+    # Проверка активности пользователя
+    if not user.is_active:
+        raise InactiveUserError
 
     return user
