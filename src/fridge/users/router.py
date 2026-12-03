@@ -5,12 +5,12 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from fridge.core.security import verify_password
+from fridge.core.security import verify_password, decode_access_token
 from fridge.db.session import get_db
 from fridge.users.exceptions import EmailAlreadyExistsError, EmailOrPasswordNotCorrectError, InactiveUserError
 from fridge.users.models import User
 from fridge.users.repository import get_user_by_email
-from fridge.users.schemas import UsersGetOrRead, UserCreateOrLogin
+from fridge.users.schemas import UsersGetOrRead, UserCreate, UserLogin, TokenResponse
 from fridge.users.service import create_user_service, user_login_service
 
 router = APIRouter(
@@ -37,7 +37,7 @@ async def get_users(
 
 @router.post("/create_user", response_model=UsersGetOrRead, status_code=status.HTTP_201_CREATED)
 async def create_user(
-        user_data: UserCreateOrLogin,
+        user_data: UserCreate,
         session: Annotated[AsyncSession, Depends(get_db)],
 ):
     """Создание пользователя"""
@@ -53,15 +53,19 @@ async def create_user(
         )
 
 
-@router.post("/login_user", response_model=UsersGetOrRead)
+@router.post("/login_user", response_model=TokenResponse)
 async def login_user(
-        user_data: UserCreateOrLogin,
+        user_data: UserLogin,
         session: Annotated[AsyncSession, Depends(get_db)],
 ):
     """Авторизация пользователя"""
     try:
         # Попытка найти пользователя
-        return await user_login_service(user_data, session)
+        access_token = await user_login_service(user_data, session)
+        payload = decode_access_token(access_token)
+        print(payload)
+
+        return TokenResponse(access_token=access_token)
 
     except EmailOrPasswordNotCorrectError:
         raise HTTPException(

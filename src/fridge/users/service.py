@@ -3,15 +3,15 @@ from typing import Any, Coroutine
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from fridge.core.security import hash_password, verify_password
+from fridge.core.security import hash_password, verify_password, create_access_token
 from fridge.users.exceptions import EmailAlreadyExistsError, EmailOrPasswordNotCorrectError, InactiveUserError
 from fridge.users.models import User
 from fridge.users.repository import get_user_by_email
-from fridge.users.schemas import UserCreateOrLogin
+from fridge.users.schemas import UserCreate, UserLogin
 
 
 async def create_user_service(
-        user_data: UserCreateOrLogin,
+        user_data: UserCreate,
         session: AsyncSession,
 ) -> User:
     """Создание пользователя в сервисном слое"""
@@ -48,9 +48,9 @@ async def create_user_service(
 
 
 async def user_login_service(
-        user_data: UserCreateOrLogin,
+        user_data: UserLogin,
         session: AsyncSession
-) -> User:
+) -> str:
     """Авторизация пользователя в сервисном слое"""
     # Проверка Есть ли пользователь в БД
     user = await get_user_by_email(session, user_data.email)
@@ -65,4 +65,7 @@ async def user_login_service(
     if not user.is_active:
         raise InactiveUserError
 
-    return user
+    # Создание access токена для пользователя
+    access_token = create_access_token(str(user.id))
+
+    return access_token
