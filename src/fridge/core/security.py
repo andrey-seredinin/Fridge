@@ -1,6 +1,7 @@
 from datetime import timedelta, datetime, timezone
 
 import jwt
+from fastapi.security import OAuth2PasswordBearer
 from pwdlib import PasswordHash
 
 from fridge.core.config import settings
@@ -60,3 +61,7 @@ def decode_access_token(token: str) -> dict:
 
     except jwt.InvalidTokenError:
         raise
+
+
+# Механизм извлечения Bearer токена из заголовка Authorization
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/users/login_user/")
