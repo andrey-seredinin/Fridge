@@ -5,11 +5,13 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from fridge.core.security import verify_password, decode_access_token
 from fridge.db.session import get_db
-from fridge.users.exceptions import EmailAlreadyExistsError
+from fridge.users.exceptions import EmailAlreadyExistsError, EmailOrPasswordNotCorrectError, InactiveUserError
 from fridge.users.models import User
-from fridge.users.schemas import UsersGetOrRead, UserCreate
-from fridge.users.service import create_user_service
+from fridge.users.repository import get_user_by_email
+from fridge.users.schemas import UsersGetOrRead, UserCreate, UserLogin, TokenResponse
+from fridge.users.service import create_user_service, user_login_service
 
 router = APIRouter(
     # общий префикс URL для всех эндпоинтов этого роутера
@@ -48,4 +50,31 @@ async def create_user(
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail='Пользователь с такой почтой уже существует'
+        )
+
+
+@router.post("/login_user", response_model=TokenResponse)
+async def login_user(
+        user_data: UserLogin,
+        session: Annotated[AsyncSession, Depends(get_db)],
+):
+    """Авторизация пользователя"""
+    try:
+        # Попытка найти пользователя
+        access_token = await user_login_service(user_data, session)
+        payload = decode_access_token(access_token)
+        print(payload)
+
+        return TokenResponse(access_token=access_token)
+
+    except EmailOrPasswordNotCorrectError:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Почта или пароль указаны неверно"
+        )
+
+    except InactiveUserError:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail='Пользователь не активен'
         )

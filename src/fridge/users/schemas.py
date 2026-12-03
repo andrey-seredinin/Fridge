@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, EmailStr
 
 
 class UsersGetOrRead(BaseModel):
@@ -19,5 +19,17 @@ class UsersGetOrRead(BaseModel):
 
 class UserCreate(BaseModel):
     """Схема для создания пользователя"""
-    email: str
+    email: EmailStr
     password: str
+
+
+class UserLogin(BaseModel):
+    """Схема для авторизации пользователя"""
+    email: EmailStr
+    password: str
+
+
+class TokenResponse(BaseModel):
+    """Возвращение токена пользователю при авторизации"""
+    access_token: str
+    token_type: str = "bearer"
