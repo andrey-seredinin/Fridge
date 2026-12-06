@@ -1,16 +1,10 @@
-from typing import Any, Coroutine, Annotated
-from uuid import UUID
-
-import jwt
-from fastapi import Depends, HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from fridge.core.security import hash_password, verify_password, create_access_token, oauth2_scheme, decode_access_token
-from fridge.db.session import get_db
 from fridge.users.exceptions import EmailAlreadyExistsError, EmailOrPasswordNotCorrectError, InactiveUserError
 from fridge.users.models import User
-from fridge.users.repository import get_user_by_email, get_user_by_id
+from fridge.users.repository import get_user_by_email
 from fridge.users.schemas import UserCreate, UserLogin
 
 
@@ -73,43 +67,3 @@ async def user_login_service(
     access_token = create_access_token(str(user.id))
 
     return access_token
-
-
-async def get_current_user(
-        token: Annotated[str, Depends(oauth2_scheme)],
-        session: Annotated[AsyncSession, Depends(get_db)]
-) -> User:
-    """Проверка токена и получение пользователя"""
-    # Попытка получить id пользователя
-    try:
-        payload = decode_access_token(token)
-        user_id = UUID(payload["sub"])
-
-    # Если токен невалидный или истёк
-    except (jwt.InvalidTokenError, KeyError, ValueError):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Не удалось проверить токен",
-            # Обязательно для 401
-            headers={"WWW-Authenticate": "Bearer"}
-        )
-
-    # Попытка найти пользователя по айди
-    user = await get_user_by_id(session, user_id)
-
-    # Пользователь не найден
-    if user is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Пользователь не найден",
-            headers={"WWW-Authenticate": "Bearer"}
-        )
-
-    # Пользователь не активен
-    if not user.is_active:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Пользователь не активен"
-        )
-
-    return user
