@@ -5,11 +5,11 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from fridge.core.security import verify_password, decode_access_token
+from fridge.core.security import decode_access_token
 from fridge.db.session import get_db
+from fridge.users.dependencies import get_current_user, get_current_superuser
 from fridge.users.exceptions import EmailAlreadyExistsError, EmailOrPasswordNotCorrectError, InactiveUserError
 from fridge.users.models import User
-from fridge.users.repository import get_user_by_email
 from fridge.users.schemas import UsersGetOrRead, UserCreate, UserLogin, TokenResponse
 from fridge.users.service import create_user_service, user_login_service
 
@@ -78,3 +78,22 @@ async def login_user(
             status_code=status.HTTP_403_FORBIDDEN,
             detail='Пользователь не активен'
         )
+
+
+@router.get("/me", response_model=UsersGetOrRead)
+async def user_profile(
+        user: Annotated[User, Depends(get_current_user)]
+):
+    """Просмотр своего профиля пользователя"""
+    return user
+
+
+@router.get("/all_users_admin", response_model=list[UsersGetOrRead])
+async def get_all_users_admin(
+        session: Annotated[AsyncSession, Depends(get_db)],
+        super_user: Annotated[User, Depends(get_current_superuser)]
+):
+    """Просмотр всех пользователей для администратора"""
+    result = await session.execute(select(User))
+
+    return result.scalars().all()
