@@ -1,11 +1,14 @@
+from uuid import UUID
+
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from fridge.core.security import hash_password, verify_password, create_access_token, oauth2_scheme, decode_access_token
-from fridge.users.exceptions import EmailAlreadyExistsError, EmailOrPasswordNotCorrectError, InactiveUserError
+from fridge.users.exceptions import EmailAlreadyExistsError, EmailOrPasswordNotCorrectError, InactiveUserError, \
+    UserNotFoundError, PermissionDeniedError
 from fridge.users.models import User
-from fridge.users.repository import get_user_by_email
-from fridge.users.schemas import UserCreate, UserLogin
+from fridge.users.repository import get_user_by_email, get_user_by_id
+from fridge.users.schemas import UserCreate, UserLogin, UserUpdate
 
 
 async def create_user_service(
@@ -67,3 +70,28 @@ async def user_login_service(
     access_token = create_access_token(str(user.id))
 
     return access_token
+
+
+async def user_update_service(
+        user_data: UserUpdate,
+        session: AsyncSession,
+        user_id: UUID,
+        current_user: User,
+) -> User:
+    """Изменение профиля пользователя в сервисном слое"""
+    # Получение изменяемого пользователя
+    target_user = await get_user_by_id(session, user_id)
+
+    # Пользователь не найден
+    if target_user is None:
+        raise UserNotFoundError()
+
+    if current_user.id == target_user.id or current_user.is_superuser:
+        # Меняем почту
+        return target_user
+
+    # У пользователя недостаточно прав
+    raise PermissionDeniedError()
+
+
+

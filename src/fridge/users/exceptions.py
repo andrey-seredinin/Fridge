@@ -11,3 +11,13 @@ class EmailOrPasswordNotCorrectError(Exception):
 class InactiveUserError(Exception):
     """Пользователь не активен"""
     pass
+
+
+class UserNotFoundError(Exception):
+    """Пользователь не найден"""
+    pass
+
+
+class PermissionDeniedError(Exception):
+    """Недостаточно прав"""
+    pass

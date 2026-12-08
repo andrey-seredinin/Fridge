@@ -1,4 +1,5 @@
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, status
 from fastapi import HTTPException
@@ -10,7 +11,8 @@ from fridge.db.session import get_db
 from fridge.users.dependencies import get_current_user, get_current_superuser
 from fridge.users.exceptions import EmailAlreadyExistsError, EmailOrPasswordNotCorrectError, InactiveUserError
 from fridge.users.models import User
-from fridge.users.schemas import UsersGetOrRead, UserCreate, UserLogin, TokenResponse
+from fridge.users.repository import get_user_by_id
+from fridge.users.schemas import UsersGetOrRead, UserCreate, UserLogin, TokenResponse, UserUpdate
 from fridge.users.service import create_user_service, user_login_service
 
 router = APIRouter(
@@ -97,3 +99,33 @@ async def get_all_users_admin(
     result = await session.execute(select(User))
 
     return result.scalars().all()
+
+
+@router.get("/{user_id}", response_model=UsersGetOrRead)
+async def get_user_profile(
+        user_id: UUID,
+        session: Annotated[AsyncSession, Depends(get_db)],
+        current_user: Annotated[User, Depends(get_current_user)]
+):
+    """Получение профиля пользователя по id"""
+    user = await get_user_by_id(session, user_id)
+
+    # Если пользователь не найден
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Пользователь не найден"
+        )
+
+    return user
+
+
+@router.patch('/user_update/{user_id}', response_model=UsersGetOrRead)
+async def user_update(
+        user_id: UUID,
+        session: Annotated[AsyncSession, Depends(get_db)],
+        current_user: Annotated[User, Depends(get_current_user)],
+):
+    """Изменение профиля пользователя"""
+    user = await get_user_by_id(session, user_id)
+
