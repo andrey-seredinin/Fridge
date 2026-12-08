@@ -33,3 +33,8 @@ class TokenResponse(BaseModel):
     """Возвращение токена пользователю при авторизации"""
     access_token: str
     token_type: str = "bearer"
+
+
+class UserUpdate(BaseModel):
+    """Изменение профиля пользователя"""
+    email: EmailStr | None = None
