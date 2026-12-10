@@ -36,6 +36,7 @@ async def create_user_service(
 
         # Проверка, что почта не занята
         constraint_name = getattr(exc.orig.__cause__, "constraint_name", None)
+        print(constraint_name)
         if constraint_name == "uq_users_email":
             raise EmailAlreadyExistsError() from exc
 
@@ -104,8 +105,8 @@ async def user_update_service(
             await session.rollback()
 
             # Ошибка если пользователь меняет почту на уже существующую в БД
-            constrain_name = getattr(exc.orig.__cause__, "constrain_name", None)
-            if constrain_name == "uq_users_email":
+            constraint_name = getattr(exc.orig.__cause__, "constraint_name", None)
+            if constraint_name == "uq_users_email":
                 raise EmailAlreadyExistsError() from exc
             raise
 
@@ -113,6 +114,3 @@ async def user_update_service(
 
     # У пользователя недостаточно прав
     raise PermissionDeniedError()
-
-
-

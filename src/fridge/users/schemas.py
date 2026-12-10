@@ -4,7 +4,7 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict, EmailStr
 
 
-class UsersGetOrRead(BaseModel):
+class UsersRead(BaseModel):
     """Схема для получения всех пользователей"""
     id: uuid.UUID
     email: str

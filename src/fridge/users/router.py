@@ -9,11 +9,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from fridge.core.security import decode_access_token
 from fridge.db.session import get_db
 from fridge.users.dependencies import get_current_user, get_current_superuser
-from fridge.users.exceptions import EmailAlreadyExistsError, EmailOrPasswordNotCorrectError, InactiveUserError
+from fridge.users.exceptions import EmailAlreadyExistsError, EmailOrPasswordNotCorrectError, InactiveUserError, \
+    UserNotFoundError, PermissionDeniedError
 from fridge.users.models import User
 from fridge.users.repository import get_user_by_id
-from fridge.users.schemas import UsersGetOrRead, UserCreate, UserLogin, TokenResponse, UserUpdate
-from fridge.users.service import create_user_service, user_login_service
+from fridge.users.schemas import UsersRead, UserCreate, UserLogin, TokenResponse, UserUpdate
+from fridge.users.service import create_user_service, user_login_service, user_update_service
 
 router = APIRouter(
     # общий префикс URL для всех эндпоинтов этого роутера
@@ -23,7 +24,7 @@ router = APIRouter(
 )
 
 
-@router.get("/", response_model=list[UsersGetOrRead])
+@router.get("/", response_model=list[UsersRead])
 async def get_users(
     session: Annotated[AsyncSession, Depends(get_db)],
 ):
@@ -37,7 +38,7 @@ async def get_users(
     return users
 
 
-@router.post("/create_user", response_model=UsersGetOrRead, status_code=status.HTTP_201_CREATED)
+@router.post("/create_user", response_model=UsersRead, status_code=status.HTTP_201_CREATED)
 async def create_user(
         user_data: UserCreate,
         session: Annotated[AsyncSession, Depends(get_db)],
@@ -82,7 +83,7 @@ async def login_user(
         )
 
 
-@router.get("/me", response_model=UsersGetOrRead)
+@router.get("/me", response_model=UsersRead)
 async def user_profile(
         user: Annotated[User, Depends(get_current_user)]
 ):
@@ -90,7 +91,7 @@ async def user_profile(
     return user
 
 
-@router.get("/all_users_admin", response_model=list[UsersGetOrRead])
+@router.get("/all_users_admin", response_model=list[UsersRead])
 async def get_all_users_admin(
         session: Annotated[AsyncSession, Depends(get_db)],
         super_user: Annotated[User, Depends(get_current_superuser)]
@@ -101,7 +102,7 @@ async def get_all_users_admin(
     return result.scalars().all()
 
 
-@router.get("/{user_id}", response_model=UsersGetOrRead)
+@router.get("/{user_id}", response_model=UsersRead)
 async def get_user_profile(
         user_id: UUID,
         session: Annotated[AsyncSession, Depends(get_db)],
@@ -120,12 +121,37 @@ async def get_user_profile(
     return user
 
 
-@router.patch('/user_update/{user_id}', response_model=UsersGetOrRead)
+@router.patch('/user_update/{user_id}', response_model=UsersRead)
 async def user_update(
+        user_data: UserUpdate,
         user_id: UUID,
         session: Annotated[AsyncSession, Depends(get_db)],
         current_user: Annotated[User, Depends(get_current_user)],
 ):
     """Изменение профиля пользователя"""
-    user = await get_user_by_id(session, user_id)
+    # Изменение пользователя через функцию в сервисном слое
+    try:
+        target_user = await user_update_service(user_data, session, user_id, current_user)
 
+        return target_user
+
+    # Пользователь не найден
+    except UserNotFoundError:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Пользователь не найден"
+        )
+
+    # Почта для изменения занята
+    except EmailAlreadyExistsError:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Пользователь с такой почтой уже существует"
+        )
+
+    # Недостаточно прав
+    except PermissionDeniedError:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Доступ запрещён"
+        )
