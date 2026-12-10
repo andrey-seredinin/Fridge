@@ -3,7 +3,7 @@ from uuid import UUID
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from fridge.core.security import hash_password, verify_password, create_access_token, oauth2_scheme, decode_access_token
+from fridge.core.security import hash_password, verify_password, create_access_token
 from fridge.users.exceptions import EmailAlreadyExistsError, EmailOrPasswordNotCorrectError, InactiveUserError, \
     UserNotFoundError, PermissionDeniedError
 from fridge.users.models import User
@@ -56,15 +56,15 @@ async def user_login_service(
     # Проверка Есть ли пользователь в БД
     user = await get_user_by_email(session, user_data.email)
     if user is None:
-        raise EmailOrPasswordNotCorrectError
+        raise EmailOrPasswordNotCorrectError()
 
     # Проверка пароля
     if not verify_password(user_data.password, user.hashed_password):
-        raise EmailOrPasswordNotCorrectError
+        raise EmailOrPasswordNotCorrectError()
 
     # Проверка активности пользователя
     if not user.is_active:
-        raise InactiveUserError
+        raise InactiveUserError()
 
     # Создание access токена для пользователя
     access_token = create_access_token(str(user.id))
@@ -86,8 +86,29 @@ async def user_update_service(
     if target_user is None:
         raise UserNotFoundError()
 
+    # Проверка, что пользователь изменяющий профиль либо администратор, либо владелец профиля
     if current_user.id == target_user.id or current_user.is_superuser:
-        # Меняем почту
+        # Меняем почту. model_dump преобразовывает Pydantic-модель в dict, а exclude_unset=True отсеивает поля которые
+        # пользователь не передал
+        for field, value in user_data.model_dump(exclude_unset=True).items():
+            # Изменение полей пользователя со всеми переданными аргументами
+            setattr(target_user, field, value)
+
+        # Попытка сохранить изменения в БД
+        try:
+            await session.commit()
+            await session.refresh(target_user)
+
+        # Ошибка сохранения пользователя
+        except IntegrityError as exc:
+            await session.rollback()
+
+            # Ошибка если пользователь меняет почту на уже существующую в БД
+            constrain_name = getattr(exc.orig.__cause__, "constrain_name", None)
+            if constrain_name == "uq_users_email":
+                raise EmailAlreadyExistsError() from exc
+            raise
+
         return target_user
 
     # У пользователя недостаточно прав
