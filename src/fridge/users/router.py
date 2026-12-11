@@ -12,7 +12,7 @@ from fridge.users.dependencies import get_current_user, get_current_superuser
 from fridge.users.exceptions import EmailAlreadyExistsError, EmailOrPasswordNotCorrectError, InactiveUserError, \
     UserNotFoundError, PermissionDeniedError, EmptyUpdateError
 from fridge.users.models import User
-from fridge.users.repository import get_user_by_id
+from fridge.users.repository import get_user_by_id, get_all_users_db
 from fridge.users.schemas import UsersRead, UserCreate, UserLogin, TokenResponse, UserUpdate
 from fridge.users.service import create_user_service, user_login_service, user_update_service, user_delete_service
 
@@ -65,8 +65,6 @@ async def login_user(
     try:
         # Попытка найти пользователя
         access_token = await user_login_service(user_data, session)
-        payload = decode_access_token(access_token)
-        print(payload)
 
         return TokenResponse(access_token=access_token)
 
@@ -97,9 +95,9 @@ async def get_all_users_admin(
         super_user: Annotated[User, Depends(get_current_superuser)]
 ):
     """Просмотр всех пользователей для администратора"""
-    result = await session.execute(select(User))
+    users = await get_all_users_db(session)
 
-    return result.scalars().all()
+    return users
 
 
 @router.get("/{user_id}", response_model=UsersRead)

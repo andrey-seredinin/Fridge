@@ -36,7 +36,6 @@ async def create_user_service(
 
         # Проверка, что почта не занята
         constraint_name = getattr(exc.orig.__cause__, "constraint_name", None)
-        print(constraint_name)
         if constraint_name == "uq_users_email":
             raise EmailAlreadyExistsError() from exc
 
@@ -132,7 +131,7 @@ async def user_delete_service(
     target_user = await get_user_by_id(session, user_id)
 
     # Не нашли пользователя или он уже удалён
-    if target_user is None or target_user.is_deleted:
+    if target_user is None:
         raise UserNotFoundError()
 
     # Удалить аккаунт может только владелец или администратор
