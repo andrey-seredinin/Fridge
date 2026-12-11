@@ -21,3 +21,8 @@ class UserNotFoundError(Exception):
 class PermissionDeniedError(Exception):
     """Недостаточно прав"""
     pass
+
+
+class EmptyUpdateError(Exception):
+    """Необходимо передать хотя бы 1 поле для изменения"""
+    pass

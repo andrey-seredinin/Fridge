@@ -48,6 +48,14 @@ async def get_current_user(
             detail="Пользователь не активен"
         )
 
+    # Пользователь удалён
+    if user.is_deleted:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Аккаунт удалён",
+            headers={"WWW-Authenticate": "Bearer"}
+        )
+
     return user
 
 

@@ -10,11 +10,11 @@ from fridge.core.security import decode_access_token
 from fridge.db.session import get_db
 from fridge.users.dependencies import get_current_user, get_current_superuser
 from fridge.users.exceptions import EmailAlreadyExistsError, EmailOrPasswordNotCorrectError, InactiveUserError, \
-    UserNotFoundError, PermissionDeniedError
+    UserNotFoundError, PermissionDeniedError, EmptyUpdateError
 from fridge.users.models import User
 from fridge.users.repository import get_user_by_id
 from fridge.users.schemas import UsersRead, UserCreate, UserLogin, TokenResponse, UserUpdate
-from fridge.users.service import create_user_service, user_login_service, user_update_service
+from fridge.users.service import create_user_service, user_login_service, user_update_service, user_delete_service
 
 router = APIRouter(
     # общий префикс URL для всех эндпоинтов этого роутера
@@ -150,6 +150,39 @@ async def user_update(
         )
 
     # Недостаточно прав
+    except PermissionDeniedError:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Доступ запрещён"
+        )
+
+    except EmptyUpdateError:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Передайте хотя бы 1 поле для изменения"
+        )
+
+
+@router.delete("/delete/{user_id}/", status_code=status.HTTP_200_OK)
+async def user_delete(
+        user_id: UUID,
+        session: Annotated[AsyncSession, Depends(get_db)],
+        current_user: Annotated[User, Depends(get_current_user)]
+):
+    """Удаление пользователя"""
+    # Попытка удалить пользователя
+    try:
+        await user_delete_service(session, user_id, current_user)
+        return {"detail": "Пользователь успешно удалён"}
+
+    # Пользователь не найден
+    except UserNotFoundError:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Пользователь не найден"
+        )
+
+    # У пользователя недостаточно прав на удаление
     except PermissionDeniedError:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,

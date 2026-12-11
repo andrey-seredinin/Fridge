@@ -38,6 +38,7 @@ class User(Base):
         onupdate=func.now(),
         nullable=False,
     )
+    is_deleted: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
     def __repr__(self) -> str:
         return f"<User {self.email}>"

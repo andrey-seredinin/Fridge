@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from fridge.core.security import hash_password, verify_password, create_access_token
 from fridge.users.exceptions import EmailAlreadyExistsError, EmailOrPasswordNotCorrectError, InactiveUserError, \
-    UserNotFoundError, PermissionDeniedError
+    UserNotFoundError, PermissionDeniedError, EmptyUpdateError
 from fridge.users.models import User
 from fridge.users.repository import get_user_by_email, get_user_by_id
 from fridge.users.schemas import UserCreate, UserLogin, UserUpdate
@@ -91,7 +91,13 @@ async def user_update_service(
     if current_user.id == target_user.id or current_user.is_superuser:
         # Меняем почту. model_dump преобразовывает Pydantic-модель в dict, а exclude_unset=True отсеивает поля которые
         # пользователь не передал
-        for field, value in user_data.model_dump(exclude_unset=True).items():
+        update_data = user_data.model_dump(exclude_unset=True)
+
+        # Проверка, что пользователь передал данные для изменения
+        if not update_data:
+            raise EmptyUpdateError()
+
+        for field, value in update_data.items():
             # Изменение полей пользователя со всеми переданными аргументами
             setattr(target_user, field, value)
 
@@ -111,6 +117,36 @@ async def user_update_service(
             raise
 
         return target_user
+
+    # У пользователя недостаточно прав
+    raise PermissionDeniedError()
+
+
+async def user_delete_service(
+        session: AsyncSession,
+        user_id: UUID,
+        current_user: User,
+) -> None:
+    """Удаление пользователя в сервисном слое"""
+    # Получение пользователя
+    target_user = await get_user_by_id(session, user_id)
+
+    # Не нашли пользователя или он уже удалён
+    if target_user is None or target_user.is_deleted:
+        raise UserNotFoundError()
+
+    # Удалить аккаунт может только владелец или администратор
+    if current_user.id == target_user.id or current_user.is_superuser:
+        target_user.is_deleted = True
+        target_user.is_active = False
+
+        try:
+            await session.commit()
+        except Exception:
+            await session.rollback()
+            raise
+
+        return None
 
     # У пользователя недостаточно прав
     raise PermissionDeniedError()
