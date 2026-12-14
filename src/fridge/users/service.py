@@ -154,15 +154,16 @@ async def user_delete_service(
 async def get_all_users_admin_service(
         session: AsyncSession,
         limit: int,
-        offset: int
+        offset: int,
+        is_active: bool | None = None
 ):
     """Сервисная функция для вывода всех пользователей с пагинацией и доп информацией об оставшихся пользователях в
-    БД"""
+    БД с возможностью фильтрации"""
     # Получение всех пользователей
-    users = await get_all_users_db(session, limit, offset)
+    users = await get_all_users_db(session=session, limit=limit, offset=offset, is_active=is_active)
 
     # Получение общего количества пользователей
-    total = await get_users_count(session)
+    total = await get_users_count(session=session, is_active=is_active)
 
     return {
         "users": users,

@@ -95,10 +95,17 @@ async def get_all_users_admin(
         _super_user: Annotated[User, Depends(get_current_superuser)],
         # Выбор сколько пользователей вернуть за раз и сколько пропустить
         limit: int = Query(default=10, ge=1, le=100),
-        offset: int = Query(default=0, ge=0)
+        offset: int = Query(default=0, ge=0),
+        # фильтрация
+        is_active: bool | None = Query(default=None, description="Фильтрация по активности")
 ):
     """Просмотр всех пользователей для администратора с пагинацией"""
-    users = await get_all_users_admin_service(session=session, limit=limit, offset=offset)
+    users = await get_all_users_admin_service(
+        session=session,
+        limit=limit,
+        offset=offset,
+        is_active=is_active
+    )
 
     return users
 

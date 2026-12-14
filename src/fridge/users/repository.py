@@ -37,12 +37,20 @@ async def get_user_by_id(session: AsyncSession, user_id: UUID) -> User | None:
 async def get_all_users_db(
         session: AsyncSession,
         limit: int,
-        offset: int
+        offset: int,
+        is_active: bool | None = None
 ) -> list[User]:
-    """Функция получения всех пользователей из БД"""
+    """Функция получения всех пользователей из БД с возможностью фильтрации"""
+    # Базовый запрос к которому будем достраивать фильтрацию, если она нужна
+    query = select(User).where(User.is_deleted.is_(False))
+
+    # Если запросили фильтрацию
+    if is_active is not None:
+        query = query.where(User.is_active.is_(is_active))
+
+    # Итоговый результат
     result = await session.execute(
-        select(User)
-        .where(User.is_deleted.is_(False))
+        query
         # Сортировка, новые пользователи раньше
         .order_by(User.created_at.desc(), User.id.desc())
         .limit(limit)
@@ -52,11 +60,18 @@ async def get_all_users_db(
     return result.scalars().all()
 
 
-async def get_users_count(session: AsyncSession) -> int:
-    """Функция подсчёта всех активных пользователей в БД"""
-    result = await session.execute(
-        select(func.count(User.id))
-        .where(User.is_deleted.is_(False))
-    )
+async def get_users_count(
+        session: AsyncSession,
+        is_active: bool | None = None
+) -> int:
+    """Функция подсчёта всех активных пользователей в БД с возможностью фильтрации"""
+    # Базовый запрос к которому будем добавлять фильтрацию, если она нужна
+    query = select(func.count(User.id)).where(User.is_deleted.is_(False))
+
+    # Если запросили фильтрацию
+    if is_active is not None:
+        query = query.where(User.is_active.is_(is_active))
+
+    result = await session.execute(query)
 
     return result.scalar_one()
