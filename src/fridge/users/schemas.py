@@ -38,3 +38,11 @@ class TokenResponse(BaseModel):
 class UserUpdate(BaseModel):
     """Изменение профиля пользователя"""
     email: EmailStr | None = None
+
+
+class UserPagination(BaseModel):
+    """Схема вывода ответа для пагинации пользователей"""
+    users: list[UsersRead]
+    total: int
+    limit: int
+    offset: int

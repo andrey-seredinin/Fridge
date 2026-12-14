@@ -7,7 +7,7 @@ from fridge.core.security import hash_password, verify_password, create_access_t
 from fridge.users.exceptions import EmailAlreadyExistsError, EmailOrPasswordNotCorrectError, InactiveUserError, \
     UserNotFoundError, PermissionDeniedError, EmptyUpdateError
 from fridge.users.models import User
-from fridge.users.repository import get_user_by_email, get_user_by_id
+from fridge.users.repository import get_user_by_email, get_user_by_id, get_all_users_db, get_users_count
 from fridge.users.schemas import UserCreate, UserLogin, UserUpdate
 
 
@@ -149,3 +149,24 @@ async def user_delete_service(
 
     # У пользователя недостаточно прав
     raise PermissionDeniedError()
+
+
+async def get_all_users_admin_service(
+        session: AsyncSession,
+        limit: int,
+        offset: int
+):
+    """Сервисная функция для вывода всех пользователей с пагинацией и доп информацией об оставшихся пользователях в
+    БД"""
+    # Получение всех пользователей
+    users = await get_all_users_db(session, limit, offset)
+
+    # Получение общего количества пользователей
+    total = await get_users_count(session)
+
+    return {
+        "users": users,
+        "total": total,
+        "limit": limit,
+        "offset": offset
+    }

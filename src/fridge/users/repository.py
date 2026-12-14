@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from fridge.users.models import User
@@ -34,8 +34,29 @@ async def get_user_by_id(session: AsyncSession, user_id: UUID) -> User | None:
     return result.scalar_one_or_none()
 
 
-async def get_all_users_db(session: AsyncSession) -> list[User]:
+async def get_all_users_db(
+        session: AsyncSession,
+        limit: int,
+        offset: int
+) -> list[User]:
     """Функция получения всех пользователей из БД"""
-    result = await session.execute(select(User).where(User.is_deleted.is_(False)))
+    result = await session.execute(
+        select(User)
+        .where(User.is_deleted.is_(False))
+        # Сортировка, новые пользователи раньше
+        .order_by(User.created_at.desc(), User.id.desc())
+        .limit(limit)
+        .offset(offset)
+    )
 
     return result.scalars().all()
+
+
+async def get_users_count(session: AsyncSession) -> int:
+    """Функция подсчёта всех активных пользователей в БД"""
+    result = await session.execute(
+        select(func.count(User.id))
+        .where(User.is_deleted.is_(False))
+    )
+
+    return result.scalar_one()

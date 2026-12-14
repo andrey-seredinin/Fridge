@@ -1,20 +1,20 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, status, Query
 from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from fridge.core.security import decode_access_token
 from fridge.db.session import get_db
 from fridge.users.dependencies import get_current_user, get_current_superuser
 from fridge.users.exceptions import EmailAlreadyExistsError, EmailOrPasswordNotCorrectError, InactiveUserError, \
     UserNotFoundError, PermissionDeniedError, EmptyUpdateError
 from fridge.users.models import User
 from fridge.users.repository import get_user_by_id, get_all_users_db
-from fridge.users.schemas import UsersRead, UserCreate, UserLogin, TokenResponse, UserUpdate
-from fridge.users.service import create_user_service, user_login_service, user_update_service, user_delete_service
+from fridge.users.schemas import UsersRead, UserCreate, UserLogin, TokenResponse, UserUpdate, UserPagination
+from fridge.users.service import create_user_service, user_login_service, user_update_service, user_delete_service, \
+    get_all_users_admin_service
 
 router = APIRouter(
     # общий префикс URL для всех эндпоинтов этого роутера
@@ -89,13 +89,16 @@ async def user_profile(
     return user
 
 
-@router.get("/all_users_admin", response_model=list[UsersRead])
+@router.get("/all_users_admin", response_model=UserPagination)
 async def get_all_users_admin(
         session: Annotated[AsyncSession, Depends(get_db)],
-        super_user: Annotated[User, Depends(get_current_superuser)]
+        _super_user: Annotated[User, Depends(get_current_superuser)],
+        # Выбор сколько пользователей вернуть за раз и сколько пропустить
+        limit: int = Query(default=10, ge=1, le=100),
+        offset: int = Query(default=0, ge=0)
 ):
-    """Просмотр всех пользователей для администратора"""
-    users = await get_all_users_db(session)
+    """Просмотр всех пользователей для администратора с пагинацией"""
+    users = await get_all_users_admin_service(session=session, limit=limit, offset=offset)
 
     return users
 
