@@ -3,7 +3,7 @@ from uuid import UUID
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from fridge.core.security import hash_password, verify_password, create_access_token
+from fridge.core.security import hash_password, verify_password, create_access_token, create_refresh_token
 from fridge.users.exceptions import EmailAlreadyExistsError, EmailOrPasswordNotCorrectError, InactiveUserError, \
     UserNotFoundError, PermissionDeniedError, EmptyUpdateError
 from fridge.users.models import User
@@ -51,7 +51,7 @@ async def create_user_service(
 async def user_login_service(
         user_data: UserLogin,
         session: AsyncSession
-) -> str:
+) -> dict[str, str]:
     """Авторизация пользователя в сервисном слое"""
     # Проверка Есть ли пользователь в БД
     user = await get_user_by_email(session, user_data.email)
@@ -66,10 +66,15 @@ async def user_login_service(
     if not user.is_active:
         raise InactiveUserError()
 
-    # Создание access токена для пользователя
+    # Создание access и refresh токена для пользователя
     access_token = create_access_token(str(user.id))
+    refresh_token = create_refresh_token(str(user.id))
 
-    return access_token
+    return {
+        "access_token": access_token,
+        "refresh_token": refresh_token,
+        "token_type": "bearer"
+    }
 
 
 async def user_update_service(

@@ -63,10 +63,10 @@ async def login_user(
 ):
     """Авторизация пользователя"""
     try:
-        # Попытка найти пользователя
-        access_token = await user_login_service(user_data, session)
+        # Попытка найти пользователя и вернуть ему access и refresh токены
+        access_refresh_token = await user_login_service(user_data, session)
 
-        return TokenResponse(access_token=access_token)
+        return access_refresh_token
 
     except EmailOrPasswordNotCorrectError:
         raise HTTPException(
