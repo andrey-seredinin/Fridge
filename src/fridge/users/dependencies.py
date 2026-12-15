@@ -15,7 +15,7 @@ async def get_current_user(
         token: Annotated[str, Depends(oauth2_scheme)],
         session: Annotated[AsyncSession, Depends(get_db)]
 ) -> User:
-    """Проверка токена и получение пользователя"""
+    """Проверка access токена и получение пользователя"""
     # Попытка получить id пользователя
     try:
         payload = decode_access_token(token)

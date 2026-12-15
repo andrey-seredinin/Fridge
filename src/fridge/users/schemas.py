@@ -30,7 +30,7 @@ class UserLogin(BaseModel):
 
 
 class TokenResponse(BaseModel):
-    """Возвращение токена пользователю при авторизации"""
+    """Возвращение токенов пользователю при авторизации"""
     access_token: str
     refresh_token: str
     token_type: str = "bearer"
@@ -47,3 +47,14 @@ class UserPagination(BaseModel):
     total: int
     limit: int
     offset: int
+
+
+class RefreshTokenRequest(BaseModel):
+    """Схема для принятия refresh токена"""
+    refresh_token: str
+
+
+class AccessTokenResponse(BaseModel):
+    """Схема для обновления access токена"""
+    access_token: str
+    token_type: str = "bearer"

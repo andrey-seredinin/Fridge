@@ -3,12 +3,13 @@ from uuid import UUID
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from fridge.core.security import hash_password, verify_password, create_access_token, create_refresh_token
+from fridge.core.security import hash_password, verify_password, create_access_token, create_refresh_token, \
+    decode_access_token, decode_refresh_token
 from fridge.users.exceptions import EmailAlreadyExistsError, EmailOrPasswordNotCorrectError, InactiveUserError, \
     UserNotFoundError, PermissionDeniedError, EmptyUpdateError
 from fridge.users.models import User
 from fridge.users.repository import get_user_by_email, get_user_by_id, get_all_users_db, get_users_count
-from fridge.users.schemas import UserCreate, UserLogin, UserUpdate
+from fridge.users.schemas import UserCreate, UserLogin, UserUpdate, RefreshTokenRequest
 
 
 async def create_user_service(
@@ -176,3 +177,28 @@ async def get_all_users_admin_service(
         "limit": limit,
         "offset": offset
     }
+
+
+async def refresh_access_token_service(
+        user_data: RefreshTokenRequest,
+        session: AsyncSession,
+) -> str:
+    """Обновление access токена за счёт refresh"""
+    # Извлечение из refresh токена айди пользователя и его поиск в БД
+    payload = decode_refresh_token(user_data.refresh_token)
+    user_id = UUID(payload["sub"])
+    user = await get_user_by_id(session=session, user_id=user_id)
+
+    # Если пользователь не найден
+    if user is None:
+        raise UserNotFoundError()
+
+    # Если пользователь не активен
+    if not user.is_active:
+        raise InactiveUserError()
+
+    # Если с пользователем всё хорошо, возвращаем новый access токен
+    new_access_token = create_access_token(str(user_id))
+    return new_access_token
+
+

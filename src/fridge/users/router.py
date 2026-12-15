@@ -1,6 +1,7 @@
 from typing import Annotated
 from uuid import UUID
 
+import jwt
 from fastapi import APIRouter, Depends, status, Query
 from fastapi import HTTPException
 from sqlalchemy import select
@@ -12,9 +13,10 @@ from fridge.users.exceptions import EmailAlreadyExistsError, EmailOrPasswordNotC
     UserNotFoundError, PermissionDeniedError, EmptyUpdateError
 from fridge.users.models import User
 from fridge.users.repository import get_user_by_id, get_all_users_db
-from fridge.users.schemas import UsersRead, UserCreate, UserLogin, TokenResponse, UserUpdate, UserPagination
+from fridge.users.schemas import UsersRead, UserCreate, UserLogin, TokenResponse, UserUpdate, UserPagination, \
+    AccessTokenResponse, RefreshTokenRequest
 from fridge.users.service import create_user_service, user_login_service, user_update_service, user_delete_service, \
-    get_all_users_admin_service
+    get_all_users_admin_service, refresh_access_token_service
 
 router = APIRouter(
     # общий префикс URL для всех эндпоинтов этого роутера
@@ -195,4 +197,45 @@ async def user_delete(
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Доступ запрещён"
+        )
+
+
+@router.post("/refresh", response_model=AccessTokenResponse)
+async def refresh_access_token(
+        user_data: RefreshTokenRequest,
+        session: Annotated[AsyncSession, Depends(get_db)]
+):
+    """Обновление access токена"""
+    try:
+        new_access_token = await refresh_access_token_service(
+            user_data=user_data,
+            session=session
+        )
+
+        return {
+            "access_token": new_access_token,
+            "token_type": "bearer"
+        }
+
+    # Пользователь не найден
+    except UserNotFoundError:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Попробуйте снова авторизоваться"
+        )
+
+    # Пользователь не активен
+    except InactiveUserError:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Доступ запрещён"
+        )
+
+    # Если токен невалидный или истёк
+    except (jwt.InvalidTokenError, KeyError, ValueError):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Не удалось проверить токен",
+            # Обязательно для 401
+            headers={"WWW-Authenticate": "Bearer"}
         )
