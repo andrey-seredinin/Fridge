@@ -39,7 +39,8 @@ def create_access_token(
         # Время создания токена
         "iat": now,
         # Время окончания токена
-        "exp": expire
+        "exp": expire,
+        "token_type": "access"
     }
 
     return jwt.encode(
@@ -50,18 +51,56 @@ def create_access_token(
 
 
 def decode_access_token(token: str) -> dict:
-    """Проверка JWT токена"""
-    try:
-        payload = jwt.decode(
-            token,
-            settings.SECRET_KEY,
-            algorithms=[ALGORITHM],
-        )
-        return payload
-
-    except jwt.InvalidTokenError:
-        raise
+    """Проверка access токена"""
+    payload = jwt.decode(
+        token,
+        settings.SECRET_KEY,
+        algorithms=[ALGORITHM],
+    )
+    # Проверка, что нам пришёл именно access токен
+    if payload.get("token_type") != "access":
+        raise jwt.InvalidTokenError("Invalid token type")
+    return payload
 
 
 # Механизм извлечения Bearer токена из заголовка Authorization
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/users/login_user/")
+
+
+def create_refresh_token(
+        subject: str,
+        expires_delta: timedelta | None = None
+) -> str:
+    """Функция создания refresh токена"""
+    # Начало и конец жизни токена
+    now = datetime.now(timezone.utc)
+    expire = now + (expires_delta or timedelta(days=7))
+
+    # Создание PAYLOAD части refresh токена
+    payload = {
+        "sub": subject,
+        # Время создания токена
+        "iat": now,
+        # Время окончания токена
+        "exp": expire,
+        "token_type": "refresh"
+    }
+
+    return jwt.encode(
+        payload,
+        settings.SECRET_KEY,
+        algorithm=ALGORITHM
+    )
+
+
+def decode_refresh_token(token: str) -> dict:
+    """Проверка refresh токена"""
+    payload = jwt.decode(
+        token,
+        settings.SECRET_KEY,
+        algorithms=[ALGORITHM],
+    )
+    # Проверка, что нам пришёл именно refresh токен
+    if payload.get("token_type") != "refresh":
+        raise jwt.InvalidTokenError("Invalid token type")
+    return payload

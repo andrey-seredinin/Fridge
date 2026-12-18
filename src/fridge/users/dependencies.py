@@ -15,7 +15,7 @@ async def get_current_user(
         token: Annotated[str, Depends(oauth2_scheme)],
         session: Annotated[AsyncSession, Depends(get_db)]
 ) -> User:
-    """Проверка токена и получение пользователя"""
+    """Проверка access токена и получение пользователя"""
     # Попытка получить id пользователя
     try:
         payload = decode_access_token(token)
@@ -46,6 +46,14 @@ async def get_current_user(
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Пользователь не активен"
+        )
+
+    # Пользователь удалён
+    if user.is_deleted:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Аккаунт удалён",
+            headers={"WWW-Authenticate": "Bearer"}
         )
 
     return user
