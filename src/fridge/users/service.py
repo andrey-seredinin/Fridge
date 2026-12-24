@@ -219,12 +219,15 @@ async def get_user_profile_service(
     # Обращение в БД и поиск пользователя
     user_db = await get_user_by_id(session=session, user_id=user_id)
 
-    # Пользователь найден, записываем данные в Redis
-    if user_db is not None:
-        new_user_cash = UsersRead.model_validate(user_db)
-        await redis_client.set(f"user:{user_db.id}", new_user_cash, ex=300)
+    # Пользователь не найден
+    if user_db is None:
+        return None
 
-    return user_db
+    # Пользователь найден, добавляем в кэш
+    new_user_cash_schema = UsersRead.model_validate(user_db)
+    await redis_client.set(user_id_cash, new_user_cash_schema.model_dump_json(), ex=300)
+
+    return new_user_cash_schema
 
 
 

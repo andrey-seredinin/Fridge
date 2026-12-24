@@ -16,7 +16,7 @@ from fridge.users.repository import get_user_by_id, get_all_users_db
 from fridge.users.schemas import UsersRead, UserCreate, UserLogin, TokenResponse, UserUpdate, UserPagination, \
     AccessTokenResponse, RefreshTokenRequest
 from fridge.users.service import create_user_service, user_login_service, user_update_service, user_delete_service, \
-    get_all_users_admin_service, refresh_access_token_service
+    get_all_users_admin_service, refresh_access_token_service, get_user_profile_service
 
 router = APIRouter(
     # общий префикс URL для всех эндпоинтов этого роутера
@@ -119,7 +119,7 @@ async def get_user_profile(
         current_user: Annotated[User, Depends(get_current_user)]
 ):
     """Получение профиля пользователя по id"""
-    user = await get_user_by_id(session, user_id)
+    user = await get_user_profile_service(session=session, user_id=user_id)
 
     # Если пользователь не найден
     if user is None:
