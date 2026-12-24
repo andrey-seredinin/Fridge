@@ -1,5 +1,7 @@
+import logging
 from uuid import UUID
 
+from redis import RedisError
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -11,6 +13,10 @@ from fridge.users.exceptions import EmailAlreadyExistsError, EmailOrPasswordNotC
 from fridge.users.models import User
 from fridge.users.repository import get_user_by_email, get_user_by_id, get_all_users_db, get_users_count
 from fridge.users.schemas import UserCreate, UserLogin, UserUpdate, RefreshTokenRequest, UsersRead
+
+
+# Логирование
+logger = logging.getLogger(__name__)
 
 
 async def create_user_service(
@@ -208,9 +214,18 @@ async def get_user_profile_service(
         session: AsyncSession,
 ) -> UsersRead | None:
     """Проверка пользователя в кэше"""
-    # Запрос в Redis
+    # Запрос в Redis с обработкой ошибки чтения из Redis
     user_id_cash = f"user:{user_id}"
-    user_cash = await redis_client.get(user_id_cash)
+    try:
+        user_cash = await redis_client.get(user_id_cash)
+    except RedisError:
+        # Логирование ошибки чтения из Redis
+        logger.warning(
+            "Redis недоступен при чтении get_user_profile_service",
+            # Записываем информацию об исключении, чтобы при диагностике понять что произошло
+            exc_info=True
+        )
+        user_cash = None
 
     # Проверка на получение пользователя из Redis
     if user_cash is not None:
@@ -223,9 +238,16 @@ async def get_user_profile_service(
     if user_db is None:
         return None
 
-    # Пользователь найден, добавляем в кэш
+    # Пользователь найден, добавляем в кэш с обработкой ошибки записи в Redis
     new_user_cash_schema = UsersRead.model_validate(user_db)
-    await redis_client.set(user_id_cash, new_user_cash_schema.model_dump_json(), ex=300)
+    try:
+        await redis_client.set(user_id_cash, new_user_cash_schema.model_dump_json(), ex=300)
+    except RedisError:
+        # Логирование ошибки записи в Redis
+        logger.warning(
+            "Redis недоступен при записи get_user_profile_service",
+            exc_info=True
+        )
 
     return new_user_cash_schema
 

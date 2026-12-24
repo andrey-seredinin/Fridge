@@ -11,8 +11,6 @@ from fridge.users.router import router as users_router
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     try:
-        # Проверка redis
-        await redis_client.ping()
         yield
 
     finally:

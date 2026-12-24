@@ -116,7 +116,7 @@ async def get_all_users_admin(
 async def get_user_profile(
         user_id: UUID,
         session: Annotated[AsyncSession, Depends(get_db)],
-        current_user: Annotated[User, Depends(get_current_user)]
+        # current_user: Annotated[User, Depends(get_current_user)]
 ):
     """Получение профиля пользователя по id"""
     user = await get_user_profile_service(session=session, user_id=user_id)
