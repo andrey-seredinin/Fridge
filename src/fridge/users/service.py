@@ -210,8 +210,21 @@ async def get_user_profile_service(
     """Проверка пользователя в кэше"""
     # Запрос в Redis
     user_id_cash = f"user:{user_id}"
-    user_cash = redis_client.get(user_id_cash)
+    user_cash = await redis_client.get(user_id_cash)
 
-    return UsersRead.model_validate_json(user_cash)
+    # Проверка на получение пользователя из Redis
+    if user_cash is not None:
+        return UsersRead.model_validate_json(user_cash)
+
+    # Обращение в БД и поиск пользователя
+    user_db = await get_user_by_id(session=session, user_id=user_id)
+
+    # Пользователь найден, записываем данные в Redis
+    if user_db is not None:
+        new_user_cash = UsersRead.model_validate(user_db)
+        await redis_client.set(f"user:{user_db.id}", new_user_cash, ex=300)
+
+    return user_db
+
 
 
