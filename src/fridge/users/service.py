@@ -213,11 +213,11 @@ async def get_user_profile_service(
         user_id: UUID,
         session: AsyncSession,
 ) -> UsersRead | None:
-    """Проверка пользователя в кэше"""
+    """Получение профиля пользователя с использованием кэша"""
     # Запрос в Redis с обработкой ошибки чтения из Redis
-    user_id_cash = f"user:{user_id}"
+    user_id_cache = f"user:{user_id}"
     try:
-        user_cash = await redis_client.get(user_id_cash)
+        user_cache = await redis_client.get(user_id_cache)
     except RedisError:
         # Логирование ошибки чтения из Redis
         logger.warning(
@@ -225,11 +225,11 @@ async def get_user_profile_service(
             # Записываем информацию об исключении, чтобы при диагностике понять что произошло
             exc_info=True
         )
-        user_cash = None
+        user_cache = None
 
     # Проверка на получение пользователя из Redis
-    if user_cash is not None:
-        return UsersRead.model_validate_json(user_cash)
+    if user_cache is not None:
+        return UsersRead.model_validate_json(user_cache)
 
     # Обращение в БД и поиск пользователя
     user_db = await get_user_by_id(session=session, user_id=user_id)
@@ -239,9 +239,9 @@ async def get_user_profile_service(
         return None
 
     # Пользователь найден, добавляем в кэш с обработкой ошибки записи в Redis
-    new_user_cash_schema = UsersRead.model_validate(user_db)
+    new_user_cache_schema = UsersRead.model_validate(user_db)
     try:
-        await redis_client.set(user_id_cash, new_user_cash_schema.model_dump_json(), ex=300)
+        await redis_client.set(user_id_cache, new_user_cache_schema.model_dump_json(), ex=300)
     except RedisError:
         # Логирование ошибки записи в Redis
         logger.warning(
@@ -249,7 +249,7 @@ async def get_user_profile_service(
             exc_info=True
         )
 
-    return new_user_cash_schema
+    return new_user_cache_schema
 
 
 
