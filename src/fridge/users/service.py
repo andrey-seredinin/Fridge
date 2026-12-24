@@ -3,13 +3,14 @@ from uuid import UUID
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from fridge.core.redis import redis_client
 from fridge.core.security import hash_password, verify_password, create_access_token, create_refresh_token, \
-    decode_access_token, decode_refresh_token
+    decode_refresh_token
 from fridge.users.exceptions import EmailAlreadyExistsError, EmailOrPasswordNotCorrectError, InactiveUserError, \
     UserNotFoundError, PermissionDeniedError, EmptyUpdateError
 from fridge.users.models import User
 from fridge.users.repository import get_user_by_email, get_user_by_id, get_all_users_db, get_users_count
-from fridge.users.schemas import UserCreate, UserLogin, UserUpdate, RefreshTokenRequest
+from fridge.users.schemas import UserCreate, UserLogin, UserUpdate, RefreshTokenRequest, UsersRead
 
 
 async def create_user_service(
@@ -200,5 +201,17 @@ async def refresh_access_token_service(
     # Если с пользователем всё хорошо, возвращаем новый access токен
     new_access_token = create_access_token(str(user_id))
     return new_access_token
+
+
+async def get_user_profile_service(
+        user_id: UUID,
+        session: AsyncSession,
+) -> UsersRead | None:
+    """Проверка пользователя в кэше"""
+    # Запрос в Redis
+    user_id_cash = f"user:{user_id}"
+    user_cash = redis_client.get(user_id_cash)
+
+    return UsersRead.model_validate_json(user_cash)
 
 

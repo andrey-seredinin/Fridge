@@ -2,6 +2,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fridge.core.config import settings
+from fridge.core.redis import redis_client
 from fridge.db.session import engine
 from fridge.users.router import router as users_router
 
@@ -9,8 +10,15 @@ from fridge.users.router import router as users_router
 # закрытие ресурсов пула соединений
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    yield
-    await engine.dispose()
+    try:
+        # Проверка redis
+        await redis_client.ping()
+        yield
+
+    finally:
+        # Закрытие соединения с БД и redis
+        await redis_client.aclose()
+        await engine.dispose()
 
 
 def create_app() -> FastAPI:
