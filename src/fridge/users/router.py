@@ -6,8 +6,10 @@ from fastapi import APIRouter, Depends, status, Query
 from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.status import HTTP_202_ACCEPTED
 
 from fridge.db.session import get_db
+from fridge.tasks.demo import demo_task
 from fridge.users.dependencies import get_current_user, get_current_superuser
 from fridge.users.exceptions import EmailAlreadyExistsError, EmailOrPasswordNotCorrectError, InactiveUserError, \
     UserNotFoundError, PermissionDeniedError, EmptyUpdateError
@@ -17,6 +19,7 @@ from fridge.users.schemas import UsersRead, UserCreate, UserLogin, TokenResponse
     AccessTokenResponse, RefreshTokenRequest
 from fridge.users.service import create_user_service, user_login_service, user_update_service, user_delete_service, \
     get_all_users_admin_service, refresh_access_token_service, get_user_profile_service
+
 
 router = APIRouter(
     # общий префикс URL для всех эндпоинтов этого роутера
@@ -239,3 +242,12 @@ async def refresh_access_token(
             # Обязательно для 401
             headers={"WWW-Authenticate": "Bearer"}
         )
+
+
+@router.post("/demo", status_code=HTTP_202_ACCEPTED)
+def demo_celery():
+    result = demo_task.delay()
+    return {
+        "Message": "Сообщение отправлено",
+        "ID": result.id
+    }
