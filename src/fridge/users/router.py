@@ -8,13 +8,13 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.status import HTTP_202_ACCEPTED
 
+from fridge.core.celery import celery_app
 from fridge.db.session import get_db
-from fridge.tasks.demo import demo_task
+from fridge.tasks.demo import demo_task, demo_fail_task, retry_fail_task, demo_auto_retry_fail
 from fridge.users.dependencies import get_current_user, get_current_superuser
 from fridge.users.exceptions import EmailAlreadyExistsError, EmailOrPasswordNotCorrectError, InactiveUserError, \
     UserNotFoundError, PermissionDeniedError, EmptyUpdateError
 from fridge.users.models import User
-from fridge.users.repository import get_user_by_id, get_all_users_db
 from fridge.users.schemas import UsersRead, UserCreate, UserLogin, TokenResponse, UserUpdate, UserPagination, \
     AccessTokenResponse, RefreshTokenRequest
 from fridge.users.service import create_user_service, user_login_service, user_update_service, user_delete_service, \
@@ -249,5 +249,49 @@ def demo_celery():
     result = demo_task.delay()
     return {
         "Message": "Сообщение отправлено",
+        "ID": result.id
+    }
+
+@router.get("tasks/{task_id}/")
+def get_task_id(
+        task_id: str
+):
+    task_result = celery_app.AsyncResult(task_id)
+    response = {
+        "task_id": task_id,
+        "status": task_result.state
+    }
+    if task_result.successful():
+        response["result"] = task_result.result
+
+    return response
+
+
+@router.post("/demo_fail", status_code=HTTP_202_ACCEPTED)
+def demo_fail():
+    print("Задача начата ошибочная")
+    result = demo_fail_task.delay()
+    return {
+        "Message": "Task started",
+        "ID": result.id
+    }
+
+
+@router.post("demo_fail_retry", status_code=HTTP_202_ACCEPTED)
+def demo_retry_task():
+    print("Задача началась")
+    result = retry_fail_task.delay()
+    return {
+        "Message": "Задача началась",
+        "ID": result.id
+    }
+
+
+@router.post("auto_retry", status_code=HTTP_202_ACCEPTED)
+def auto_retry():
+    print("Задача началась")
+    result = demo_auto_retry_fail.delay()
+    return {
+        "Message": "Task start",
         "ID": result.id
     }
