@@ -30,6 +30,12 @@ class Settings(BaseSettings):
         extra="ignore"
     )
 
+    # База данных для тестов
+    TEST_DATABASE_URL: str | None = Field(
+        default=None,
+        description="Async PostgreSQL DSN, e.g. postgresql+asyncpg://user:pass@host:port/dbname"
+    )
+
 
 # Создаём единственный экземпляр настроек
 settings = Settings()

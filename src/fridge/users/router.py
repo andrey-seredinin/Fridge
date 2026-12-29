@@ -252,6 +252,7 @@ def demo_celery():
         "ID": result.id
     }
 
+
 @router.get("tasks/{task_id}/")
 def get_task_id(
         task_id: str
