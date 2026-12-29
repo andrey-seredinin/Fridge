@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, EmailStr
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 
 class UsersRead(BaseModel):
@@ -20,7 +20,7 @@ class UsersRead(BaseModel):
 class UserCreate(BaseModel):
     """Схема для создания пользователя"""
     email: EmailStr
-    password: str
+    password: str = Field(min_length=8)
 
 
 class UserLogin(BaseModel):
