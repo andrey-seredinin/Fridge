@@ -1,17 +1,20 @@
+import os
+import pytest_asyncio
+
 from dotenv import load_dotenv
 from sqlalchemy import make_url
-from sqlalchemy.ext.asyncio import create_async_engine
+from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
+
+from fridge.core.config import settings
+from fridge.db.base import Base
+# Не удалять, регистрирует модель в Base.metadata
+from fridge.users.models import User
 
 load_dotenv()
 
-import os
-import pytest
-
-from fridge.core.config import settings
-
 
 # Асинхронная фикстура, которую pytest использует в асинхронных тестах
-@pytest.fixture
+@pytest_asyncio.fixture
 async def test_engine():
     """Тестовый движок"""
     test_url = settings.TEST_DATABASE_URL
@@ -25,6 +28,37 @@ async def test_engine():
 
     engine = create_async_engine(test_url, echo=False)
 
-    yield engine
+    # Переменная для закрытия таблиц
+    tables_created = False
+    try:
+        # Создание тестовых таблиц
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+            tables_created = True
 
-    await engine.dispose()
+        yield engine
+
+    finally:
+
+        try:
+            # Удаление тестовых таблиц
+            if tables_created:
+                async with engine.begin() as connection:
+                    await connection.run_sync(Base.metadata.drop_all)
+
+        finally:
+            await engine.dispose()
+
+
+@pytest_asyncio.fixture
+async def db_session(test_engine):
+    """Фабрика тестовых сессий"""
+    test_session_factory = async_sessionmaker(
+        test_engine,
+        class_=AsyncSession,
+        # После commit() есть возможность дальше работать с объектом
+        expire_on_commit=False
+    )
+
+    async with test_session_factory() as session:
+        yield session
