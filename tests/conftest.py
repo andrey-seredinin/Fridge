@@ -2,11 +2,14 @@ import os
 import pytest_asyncio
 
 from dotenv import load_dotenv
+from httpx import ASGITransport, AsyncClient
 from sqlalchemy import make_url
 from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
 
 from fridge.core.config import settings
 from fridge.db.base import Base
+from fridge.db.session import get_db
+from fridge.main import app
 # Не удалять, регистрирует модель в Base.metadata
 from fridge.users.models import User
 
@@ -62,3 +65,33 @@ async def db_session(test_engine):
 
     async with test_session_factory() as session:
         yield session
+
+
+@pytest_asyncio.fixture
+async def client():
+    """Клиент для работы с приложением"""
+    # Позволяет HTTPX взаимодействовать с приложением напрямую
+    transport = ASGITransport(app=app)
+
+    async with AsyncClient(
+        transport=transport,
+        # Условный адрес приложения
+        base_url="http://test"
+    ) as client:
+        yield client
+
+
+@pytest_asyncio.fixture
+async def override_dependency(client, db_session):
+    """Подмена обычной сессии на тестовую"""
+    # Возвращает тестовую сессию, без создания новой
+    async def override_get_db():
+        yield db_session
+
+    # Регистрация подмены
+    app.dependency_overrides[get_db] = override_get_db
+
+    yield
+
+    # Удаление подмен
+    app.dependency_overrides.clear()
